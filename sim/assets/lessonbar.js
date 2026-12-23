@@ -4,7 +4,8 @@
 (function () {
   const me = document.currentScript; if (!me) return;
   const ROOT = me.src.replace(/assets\/lessonbar\.js.*$/, '');
-  if (window.self !== window.top || /[?&]embed\b/.test(location.search)) return;
+  const EMBED = window.name === 'suup' && window.parent !== window;   // 우리 반 앱 안에서 열림
+  if ((window.self !== window.top && !EMBED) || /[?&]embed\b/.test(location.search)) return;
 
   function css() {
     if (document.getElementById('lb-css')) return; const s = document.createElement('style'); s.id = 'lb-css';
@@ -32,10 +33,16 @@
     const mine = L.lessons.filter(l => l.sims.some(s => { const [p, m] = s.split('#'); return p === cur.page && (!m || m === cur.mode); }));
     const subj = (mine[0] || L.lessons.find(l => l.sims.some(s => s.split('#')[0] === cur.page)) || {}).subject;
     const bar = document.createElement('nav'); bar.className = 'lb'; bar.setAttribute('aria-label', '짝인 수업 화면');
-    let h = `<a href="${ROOT}${esc(L.hub)}${subj ? '#' + esc(subj.id) : ''}">← 나의 수업</a>`;
+    let h = `<a href="${ROOT}${esc(L.hub)}${subj ? '#' + esc(subj.id) : ''}">${EMBED ? '← 목록' : '← 나의 수업'}</a>`;
     if (subj) h += `<span class="u">${esc(subj.name)}</span>`;
     if (mine.length) h += `<span class="sep"></span>` + mine.map(l => `<a class="go" href="${ROOT}${esc(l.href)}" title="${esc(l.id + ' ' + l.title)} 수업 화면으로">▶ ${esc(l.id)} ${esc(l.title)} 수업 화면</a>`).join('');
     bar.innerHTML = h;
+    if (EMBED) {
+      const back = bar.querySelector('a'); back.setAttribute('data-suup-list', '');
+      back.addEventListener('click', e => { e.preventDefault(); window.parent.postMessage({ type: 'suup-close' }, location.origin); });
+      // 앱의 뒤로 가기가 꼬이지 않게 : 짝인 수업 화면은 지금 자리에서 바꿔 연다
+      bar.querySelectorAll('a.go').forEach(a => a.addEventListener('click', e => { e.preventDefault(); location.replace(a.href); }));
+    }
     return bar;
   }
 

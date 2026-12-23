@@ -28,6 +28,15 @@ const STATUS_WORDS = { '준비 중': 'prep', '수업 가능': 'ready', '고칠 �
 const warnings = [];
 const outFiles = new Map();   // dist 안 경로 → 내용 (판 번호를 매길 때 쓴다)
 
+/** 실험 그림(engine/lab/*.js) 가운데 이 소단원이 부르는 것만. 그림이 다른 그림을 부르면 그것도 */
+function labFor(scenes) {
+  if (!/\bLAB\./.test(scenes)) return '';
+  const dir = path.join(ENGINE, 'lab'), files = fs.readdirSync(dir).filter((f) => f.endsWith('.js')).sort().map((f) => ({ f, text: fs.readFileSync(path.join(dir, f), 'utf8') }));
+  files.forEach((x) => { x.names = [...x.text.matchAll(/^LAB\.(\w+) = /gm)].map((m) => m[1]); });
+  const need = new Set([files[0]]), look = (t) => files.forEach((x) => { if (!need.has(x) && x.names.some((n) => new RegExp('\\bLAB\\.' + n + '\\b').test(t))) { need.add(x); look(x.text); } });
+  look(scenes);
+  return files.filter((x) => need.has(x)).map((x) => x.text).join('\n');
+}
 function readJson(f) { return JSON.parse(fs.readFileSync(f, 'utf8').replace(/^﻿/, '')); }
 function put(relPath, data) {
   const f = path.join(OUT, relPath);
@@ -107,8 +116,9 @@ function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').
 function engineHtml(srcDir, info) {
   const rd = (f) => fs.readFileSync(f, 'utf8');
   const cssFile = path.join(srcDir, 'scenes.css');
+  const scenes = rd(path.join(srcDir, 'scenes.js'));
   const script = ["'use strict';", 'const SUUP = ' + JSON.stringify(info).replace(/</g, '\\u003c') + ';',
-    rd(path.join(ENGINE, 'engine.js')), rd(path.join(ENGINE, 'kit.js')), rd(path.join(srcDir, 'scenes.js')), rd(path.join(ENGINE, 'start.js'))].join('\n');
+    rd(path.join(ENGINE, 'engine.js')), rd(path.join(ENGINE, 'kit.js')), labFor(scenes), scenes, rd(path.join(ENGINE, 'start.js'))].join('\n');
   if (/<\/script/i.test(script)) fail(`${path.relative(ROOT, srcDir)} 의 장면 파일에 '</script' 글자가 있으면 안 됩니다.`);
   return rd(path.join(ENGINE, 'stage.html'))
     .split('@@TITLE@@').join(esc(info.title + ' 수업'))
@@ -236,6 +246,10 @@ function main() {
   const version = hash.digest('hex').slice(0, 12);
   put('index.html', hubFor(version));
   put('version.json', JSON.stringify({ v: version, built: built }));
+  // 우리 반 앱(ark001-lgtm/uriban)의 [수업 자료]가 읽는 목록 : 올해 것만
+  put('list.json', JSON.stringify({ year: years[current].year, v: version, subjects: years[current].groups.flatMap((g) => g.subjects.map((s) => ({
+    id: s.id, name: s.name, note: s.note, units: s.units.map((u) => ({ name: u.name, lessons: u.lessons.map((l) => ({ id: l.id, no: l.no, title: l.title, href: l.href, sims: l.sims })) })),
+  }))) }));
   put('sw.js', fs.readFileSync(path.join(HUB, 'sw.js'), 'utf8')
     .split('@@VERSION@@').join(version)
     .split('@@FILES@@').join(JSON.stringify([...new Set(precache)], null, 1)));

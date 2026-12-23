@@ -18,6 +18,7 @@ window.addEventListener('DOMContentLoaded', () => {
   const bar = document.querySelector('[data-topbar]');
   if (bar) {
     const crumbs = (bar.dataset.topbar || '').split('|').filter(Boolean);
+    if (window.name === 'suup' && window.parent !== window) bar.addEventListener('click', e => { if (e.target.closest('.brand')) { e.preventDefault(); window.parent.postMessage({ type: 'suup-close' }, location.origin); } });
     bar.innerHTML = `<a class="brand" href="${root}${L.hub}"><img src="${root}../icons/icon.svg" alt=""><span class="nm">${SITE.name}</span></a>` +
       crumbs.map(c => `<span class="sep">›</span><span>${c}</span>`).join('') + `<span class="spacer"></span>`;
   }

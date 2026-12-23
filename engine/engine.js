@@ -103,21 +103,30 @@ function clamp(x, a, b) { return Math.max(a, Math.min(b, x)); }
 const MINUS = '−';
 function num(x, d) { const v = Number(x.toFixed(d || 0)); return (v < 0 ? MINUS : '') + Math.abs(v).toFixed(d || 0); }
 function sgn(x, d) { const v = Number(x.toFixed(d || 0)); if (v === 0) return '0'; return (v > 0 ? '+' : MINUS) + Math.abs(v).toFixed(d || 0); }
-/* 위첨자 표기 : 글 속의 ^{…} 를 위첨자로 그린다 (글꼴마다 ⁵ 같은 문자가 들쭉날쭉해서 직접 그림) */
+/* 위첨자 · 아래첨자 표기 : 글 속의 ^{…} 를 위첨자로, _{…} 를 아래첨자로 그린다 (글꼴마다 ⁵ 같은 문자가 들쭉날쭉해서 직접 그림) */
 function segs(s) {
   const out = []; let i = 0;
   while (i < s.length) {
-    const j = s.indexOf('^{', i);
+    const m = /[\^_]\{/.exec(s.slice(i)), j = m ? i + m.index : -1;
     if (j < 0) { out.push({ t: s.slice(i) }); break; }
     if (j > i) out.push({ t: s.slice(i, j) });
     const k = s.indexOf('}', j);
-    out.push({ t: s.slice(j + 2, k), sup: true });
+    out.push({ t: s.slice(j + 2, k), sup: s[j] === '^', sub: s[j] === '_' });
     i = k + 1;
   }
   return out;
 }
 /** HTML 용 : '10^{5}' → ['10', <sup>5</sup>] */
-function rich(s) { return segs(s).map(function (g) { return g.sup ? h('sup', { text: g.t }) : g.t; }); }
+function rich(s) {
+  const out = [];
+  // **굵게** : 두 별표 사이
+  s.split(/\*\*(.+?)\*\*/).forEach(function (part, i) {
+    if (!part) return;
+    const list = segs(part).map(function (g) { return g.sup ? h('sup', { text: g.t }) : g.sub ? h('sub', { text: g.t }) : g.t; });
+    if (i % 2) out.push(h('b', null, list)); else out.push.apply(out, list);
+  });
+  return out;
+}
 function hexRgb(c) {
   if (c.indexOf('rgb') === 0) return c.replace(/[^\d,.]/g, '').split(',').slice(0, 3).map(Number);
   const m = c.replace('#', '');
@@ -133,7 +142,7 @@ function mix(c1, c2, t) {
 /* 빈칸 : 누르면 답이 보이고 다시 누르면 가려진다 (다른 화면에 갔다 와도 그대로) */
 let REVEALED = {};
 function blank(key, label, ans) {
-  const b = h('button', { class: 'blank', type: 'button', 'aria-label': label + ' 빈칸, 눌러서 답 보기' }, h('span', { class: 'bn', text: label }), h('span', { class: 'ba', text: ans }));
+  const b = h('button', { class: 'blank', type: 'button', 'aria-label': label + ' 빈칸, 눌러서 답 보기' }, h('span', { class: 'bn', text: label }), h('span', { class: 'ba' }, typeof ans === 'string' ? rich(ans) : ans));
   const set = function (v) { b.classList.toggle('on', v); REVEALED[key] = v; b.setAttribute('aria-pressed', String(v)); };
   set(!!REVEALED[key]);
   b.addEventListener('click', function () { set(!b.classList.contains('on')); });
@@ -156,7 +165,7 @@ function loop(now) {
 function font(size, weight, mono) { return (weight || 500) + ' ' + size + 'px ' + (mono ? FONT_MONO : FONT_SANS); }
 function measureRich(ctx, s, size, weight, mono) {
   let w = 0;
-  segs(s).forEach(function (g) { ctx.font = font(g.sup ? Math.round(size * 0.62) : size, weight, mono); w += ctx.measureText(g.t).width; });
+  segs(s).forEach(function (g) { ctx.font = font(g.sup || g.sub ? Math.round(size * 0.62) : size, weight, mono); w += ctx.measureText(g.t).width; });
   return w;
 }
 function txt(ctx, s, x, y, o) {
@@ -168,7 +177,7 @@ function txt(ctx, s, x, y, o) {
     ctx.fillStyle = o.color || COL.ink;
     ctx.fillText(t, px, py);
   };
-  if (s.indexOf('^{') < 0) {
+  if (!/[\^_]\{/.test(s)) {
     ctx.font = font(size, weight, o.mono);
     ctx.textAlign = o.align || 'left';
     paint(s, x, y);
@@ -178,8 +187,8 @@ function txt(ctx, s, x, y, o) {
   let cx = o.align === 'center' ? x - total / 2 : o.align === 'right' ? x - total : x;
   ctx.textAlign = 'left';
   segs(s).forEach(function (g) {
-    ctx.font = font(g.sup ? Math.round(size * 0.62) : size, weight, o.mono);
-    paint(g.t, cx, g.sup ? y - size * 0.34 : y);
+    ctx.font = font(g.sup || g.sub ? Math.round(size * 0.62) : size, weight, o.mono);
+    paint(g.t, cx, g.sup ? y - size * 0.34 : g.sub ? y + size * 0.26 : y);
     cx += ctx.measureText(g.t).width;
   });
   return total;
@@ -849,8 +858,21 @@ function backSet(dx) {
   backHint.hidden = !dx;
   backHint.style.opacity = String(clamp(dx / (VIEW_W * 0.22), 0, 1));
 }
+/** 우리 반 앱 안에서 전체 화면으로 열렸나 (그 앱의 [수업 자료]가 이름을 'suup' 으로 붙여 연다) */
+const EMBED = window.name === 'suup' && window.parent !== window;
+if (EMBED) {
+  const b = document.createElement('button');
+  b.className = 'tool'; b.type = 'button'; b.title = '수업 목록으로'; b.setAttribute('data-suup-list', '');
+  b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>목록';
+  b.addEventListener('click', goHub);
+  const bar = document.querySelector('.ink-tools'), sep = document.createElement('span');
+  sep.className = 'sep'; sep.setAttribute('aria-hidden', 'true');
+  bar.prepend(b, sep);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.preventDefault(); goHub(); } });
+}
 /** 수업 목록(허브)으로 : 허브에서 들어왔으면 뒤로 가기(보던 자리 그대로), 아니면 허브 주소로 */
 function goHub() {
+  if (EMBED) { window.parent.postMessage({ type: 'suup-close' }, location.origin); return; }
   try {
     const hub = new URL(SUUP.hub, location.href);
     if (document.referrer && new URL(document.referrer).pathname === hub.pathname && history.length > 1) { history.back(); return; }

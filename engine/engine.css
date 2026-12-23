@@ -127,6 +127,7 @@ canvas { display: block; touch-action: manipulation; }
 .ws.sm { font-size: 30px; line-height: 1.6; }
 .blank { font: inherit; color: inherit; background: transparent; border: 0; border-bottom: 3px solid var(--ink-2); border-radius: 0; padding: 0 8px; margin: 0 4px;
   cursor: pointer; display: inline-flex; align-items: baseline; gap: 8px; line-height: 1.3; touch-action: manipulation; }
+.kit-nb { white-space: nowrap; } .kit-nb .blank { white-space: normal; }
 .blank .bn { font-weight: 700; color: var(--energy); }
 .blank .ba { visibility: hidden; font-weight: 700; color: var(--pen); }
 .blank.on .ba { visibility: visible; }
@@ -299,3 +300,22 @@ input[type=range].big::-moz-range-thumb { width: 40px; height: 40px; border-radi
 .prob-work { position: relative; }
 .prob-work .cap { position: absolute; left: 26px; top: 18px; }
 .prob-extra .t1 td, .prob-extra .t1 th { font-size: 24px; padding: 6px 10px; }
+
+/* ── 실험 그림 모음 (lab) 장면 ── */
+.lab-side { padding: 0; gap: 0; justify-content: center; }
+.lab-side > canvas { flex: none; }
+.lab-ctrl { padding: 6px 22px 10px; gap: 10px; flex-wrap: wrap; }
+.lab-ctrl .seg { flex-wrap: wrap; }
+.lab-sl { display: flex; flex-direction: column; gap: 4px; padding: 0 26px 14px; }
+.lab-means { padding: 6px 20px 16px; }
+.lab-right { min-height: 0; overflow: hidden; }
+.lab-fit { min-height: 0; overflow: hidden; }
+.lab-text { gap: 14px; }
+.lab-text .t1 { table-layout: auto; }
+.lab-text .t1 th { font-size: 25px; }
+.lab-text .t1 td { font-size: 26px; line-height: 1.45; padding: 8px 12px; }
+.lab-two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 36px; }
+.lab-eq { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px 20px; border: 2px solid var(--line); border-radius: 14px; background: var(--panel-2); font-size: 34px; font-weight: 700; line-height: 1.45; text-align: center; }
+.lab-more { font-size: 25px; line-height: 1.5; border-left-color: var(--cold); }
+sub, sup { line-height: 0; font-size: .64em; }
+.lab-text sub, .kit-steps sub { vertical-align: -0.28em; }

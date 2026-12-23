@@ -8,14 +8,18 @@ const KIT = (function () {
 
   /* ── 글 ── */
   K.t = function (s) {
-    const out = [];
-    String(s).split(/(\{\{[^}]*\}\}|\[\[[^\]]*\]\])/).forEach(function (part) {
+    const out = []; let after = false; // after : 바로 앞이 빈칸
+    // 굵은 글 안에 빈칸 · 분수가 있으면 통째로 굵게
+    const bold = /^([\s\S]*?)\*\*((?:(?!\*\*)[\s\S])*(?:\{\{|\[\[)(?:(?!\*\*)[\s\S])*)\*\*([\s\S]*)$/.exec(String(s));
+    if (bold && (bold[1].match(/\*\*/g) || []).length % 2 === 0 && !/(\[\[|\{\{)[^\]}]*$/.test(bold[1])) return K.t(bold[1]).concat([h('b', null, K.t(bold[2]))], K.t(bold[3]));
+    String(s).split(/(\{\{(?:[^{}]|[\^_]\{[^{}]*\})*\}\}|\[\[[^\]]*\]\])/).forEach(function (part) {
       if (!part) return;
-      let m = /^\{\{([^|]*)\|([^}]*)\}\}$/.exec(part);
-      if (m) { out.push(blank(m[1], m[1], m[2])); return; }
+      let m = /^\{\{([^|]*)\|(.*)\}\}$/.exec(part);
+      if (m) { out.push(blank(m[1], m[1], K.t(m[2]))); after = true; return; }
       m = /^\[\[([^|]*)\|([^\]]*)\]\]$/.exec(part);
       if (m) { out.push(K.frac(m[1].trim(), m[2].trim())); return; }
-      out.push.apply(out, rich(part));
+      const q = after && /^ ?([.,)]+)/.exec(part); if (q) { out.push(h('span', { class: 'kit-nb' }, out.pop(), q[1])); part = part.slice(q[0].length); } // 빈칸 뒤의 마침표 · 쉼표만 다음 줄로 넘어가지 않게
+      after = false; if (part) out.push.apply(out, rich(part));
     });
     return out;
   };
