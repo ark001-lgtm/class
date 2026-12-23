@@ -867,7 +867,7 @@ if (EMBED) {
   b.addEventListener('click', goHub);
   const bar = document.querySelector('.ink-tools'), sep = document.createElement('span');
   sep.className = 'sep'; sep.setAttribute('aria-hidden', 'true');
-  bar.prepend(b, sep);
+  bar.prepend(b, sep); document.documentElement.classList.add('embed');
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.preventDefault(); goHub(); } });
 }
 /** 수업 목록(허브)으로 : 허브에서 들어왔으면 뒤로 가기(보던 자리 그대로), 아니면 허브 주소로 */
